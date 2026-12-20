@@ -288,6 +288,18 @@ class SevenMjsUsage(unittest.TestCase):
         self.assertIn("--owner-tier must be", self.run_mjs("policy", "--cdp", "http://127.0.0.1:1")["error"])
         self.assertIn("--follow-file is required", self.run_mjs("follow", "--cdp", "http://127.0.0.1:1")["error"])
 
+    def test_agent_major_spec_is_checked_before_any_cdp_is_reached(self):
+        # Ziggy's test (2026-12-19): --agent-major is a range or list (default 8-10); a malformed spec fails at startup.
+        bad = self.run_mjs("seed", "--cdp", "http://127.0.0.1:1", "--endpoint", "http://127.0.0.1:8660/t/x/v1",
+                           "--agent-major", "eight")
+        self.assertIn("--agent-major", bad["error"])
+        self.assertIn("backwards", self.run_mjs("seed", "--cdp", "http://127.0.0.1:1", "--endpoint", "http://127.0.0.1:8660/t/x/v1",
+                                                "--agent-major", "10-8")["error"])
+        # A valid spec clears startup validation (it then fails to reach the dead CDP, a different error).
+        ok = self.run_mjs("seed", "--cdp", "http://127.0.0.1:1", "--endpoint", "http://127.0.0.1:8660/t/x/v1",
+                          "--agent-major", "8-10")
+        self.assertNotIn("--agent-major", ok["error"])
+
 
 if __name__ == "__main__":
     unittest.main()

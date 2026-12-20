@@ -70,8 +70,14 @@ launcher job start seven; `"slicc": 6` brings six back, with nothing else to cha
 
 `start_slicc.sh` stops the SLICC of an earlier job, checks the endpoint, and runs `start_seven.sh`:
 
-1. **Version check.** `slicc capabilities --json` must say contract 1 and a 1.x CLI, and the agent seven installs must
-   be slicc-agent 8.x. Anything else ends the job with one line saying which, and nothing runs.
+1. **Version check.** `slicc capabilities --json` must say contract 1 and a 1.x CLI. Seven installs the latest
+   slicc-agent at every start, and its major is checked against the majors mcp-slicc was tested on, 8 to 10
+   (`seven.mjs seed --agent-major`, a major, a range or a list). With the owner tier on (the default) the major must be
+   in that range, because the owner tier is the gate there and only a tested agent is known to file every tool call
+   for it. With the owner tier off (`CLAUDE_SLICC_OWNER_TIER=off`) every step is the endpoint's answer whatever the
+   agent is, so a newer major seeds and `seven.seed.json` carries `"untested_agent": "<version>"`; the seeder reads
+   back the account, model and policy it set, so a page it no longer fits still ends the job with its own line.
+   Below 8, or anything else wrong, ends the job with one line saying which, and nothing runs.
 2. **A fresh profile.** mcp-slicc's own seven profile (`mcp-slicc`, the folder `slicc` reports, under
    `~/Library/Application Support/slicc/seven-profiles/` on a Mac) is wiped, so no chat, file, memory or account of an
    earlier job is left. The first start installs seven's agent and tools: about two minutes from the job's start to
@@ -716,7 +722,7 @@ headless step session. Use it for anything they must agree on. An environment va
 | `CLAUDE_SLICC_ORIGINS` | `http://localhost:5711,https://www.sliccy.ai,https://seven.sliccy.ai` | the page origins that may call the endpoint |
 | `CLAUDE_SLICC_SLICC` | `config.json`, then `7` | which SLICC a launcher job starts |
 | `CLAUDE_SLICC_SEVEN_BIN` / `_SEVEN_PROFILE` / `_SEVEN_BROWSER` | the install under `CLAUDE_SLICC_HOME` / `mcp-slicc` / `chrome` | seven's `slicc`, its profile name and the browser it launches |
-| `CLAUDE_SLICC_OWNER_TIER` | `user` | `off`: no owner tier and no watcher, and codemode stays stopped |
+| `CLAUDE_SLICC_OWNER_TIER` | `user` | `off`: no owner tier and no watcher, and codemode stays stopped; a slicc-agent major above the tested range (8-10) then seeds, with `untested_agent` in the seed's answer, where `user` ends the job |
 | `CLAUDE_SLICC_SEVEN_LINK_WAIT` / `_SEVEN_SEED_WAIT` | `180` / `300` | seconds for seven to link, and to install its agent and take the seeding |
 | `CLAUDE_SLICC_SEVEN_FOLLOW` | `$CLAUDE_SLICC_HOME/seven-follow` | an attached job's follow link to your seven (mode 0600) |
 | `CLAUDE_SLICC_SEVEN_FOLLOWER_PROFILE` / `_SEVEN_FOLLOWER_HEADLESS` / `_SEVEN_FOLLOW_WAIT` | `mcp-slicc-follow` / `1` / `180` | the follower's kept profile, whether its Chrome is headless, and seconds for it to follow with View |

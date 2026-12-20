@@ -2,7 +2,7 @@
 // mcp-slicc's hands on SLICC seven's page (2026-11-18, README "SLICC seven"). Node 22 or newer, no packages.
 //
 //   node seven.mjs seed --cdp <http://127.0.0.1:port> --endpoint <url> [--model local/claude-slicc]
-//                       [--owner-tier user|off] [--agent-major 8] [--timeout 300]
+//                       [--owner-tier user|off] [--agent-major 8-10] [--timeout 300]
 //
 // The launcher's seven has no account, model or approval policy until a person sets them in Settings, and the `slicc`
 // CLI has no command for any of them. mcp-slicc holds the CDP endpoint of the Chrome it launched, so it sets them on
@@ -58,7 +58,23 @@ const cdpBase = String(opt('cdp', '')).replace(/\/+$/, '');
 const endpoint = opt('endpoint', '');
 const model = opt('model', 'local/claude-slicc');
 const ownerTier = opt('owner-tier', cmd === 'seed' ? 'user' : '');
-const agentMajor = Number(opt('agent-major', '8'));
+// --agent-major: the slicc-agent majors mcp-slicc was tested on, as one major (10), a range (8-10) or a comma-separated
+// list of either (8,10-12). A malformed spec fails here, before any CDP is reached.
+function parseAgentMajors(spec) {
+  const ranges = [];
+  for (const part of String(spec).split(',').map((s) => s.trim()).filter(Boolean)) {
+    const m = /^(\d+)(?:-(\d+))?$/.exec(part);
+    if (!m) fail(`--agent-major must be majors or ranges like 8 or 8-10, got: ${spec}`);
+    const lo = Number(m[1]);
+    const hi = m[2] === undefined ? lo : Number(m[2]);
+    if (hi < lo) fail(`--agent-major range is backwards: ${part}`);
+    ranges.push([lo, hi]);
+  }
+  if (!ranges.length) fail(`--agent-major names no major: ${spec}`);
+  return ranges;
+}
+const agentMajorSpec = opt('agent-major', '8-10');
+const agentMajorRanges = parseAgentMajors(agentMajorSpec);
 const deadline = Date.now() + Number(opt('timeout', cmd === 'seed' ? '300' : '120')) * 1000;
 if (!/^https?:\/\/(127\.0\.0\.1|localhost|\[::1\]):\d+$/.test(cdpBase)) fail(`--cdp must be a loopback http URL: ${cdpBase}`);
 if (cmd === 'seed' && !endpoint) fail('--endpoint is required');
@@ -161,9 +177,7 @@ async function main() {
     await sleep(3000);
   }
   if (!agent) throw new Error("SLICC seven's agent was not installed in time");
-  if (Number(agent.split('.')[0]) !== agentMajor) {
-    throw new Error(`SLICC seven runs slicc-agent ${agent}; mcp-slicc is built for ${agentMajor}.x. Set "slicc": 6 in mcp-slicc's config to use SLICC six until mcp-slicc is updated`);
-  }
+  const untested = agentCheck(agent, ownerTier);
   await findObjects(sid);
 
   // The local account: keyless, on this endpoint (the "Connect without a key" button's call).
@@ -196,7 +210,26 @@ async function main() {
 
   const policy = await setPolicy(sid, ownerTier);
   await evaluate(sid, 'delete globalThis.__mcpSlicc, true');
-  done({ ok: true, agent, model: chosen, models: account.models, policy });
+  done({ ok: true, agent, ...(untested ? { untested_agent: agent } : {}), model: chosen, models: account.models, policy });
+}
+
+// The agent check (2026-12-20). It guards one thing: that seven's owner tier files every tool call, codemode's nested
+// ones included, for mcp-slicc's gate. That holds only for the majors mcp-slicc was tested on, and it matters only where
+// the owner tier is the gate (owner.tools user or agent): there the major must be in the tested range. With the owner
+// tier off every step is the endpoint's answer, gated at the model boundary whatever the agent is, so a major above the
+// range seeds and the seed's answer carries untested_agent; everything the seeder sets is read back (account, model,
+// policy), so a page it no longer fits still fails with its own line. Below the lowest tested major nothing seeds.
+// Answers true for an untested agent that may seed, false for a tested one; throws the job's one line otherwise.
+function agentCheck(agent, tier) {
+  const major = Number(String(agent).split('.')[0]);
+  const six = 'Set "slicc": 6 in mcp-slicc\'s config to use SLICC six until mcp-slicc is updated';
+  const floor = Math.min(...agentMajorRanges.map(([lo]) => lo));
+  if (!Number.isInteger(major) || major < floor) {
+    throw new Error(`SLICC seven runs slicc-agent ${agent}; mcp-slicc is built for slicc-agent ${floor} or newer. ${six}`);
+  }
+  if (agentMajorRanges.some(([lo, hi]) => major >= lo && major <= hi)) return false;
+  if (tier === 'off') return true;
+  throw new Error(`SLICC seven runs slicc-agent ${agent}; mcp-slicc's owner tier (owner.tools ${tier}) is tested on slicc-agent ${agentMajorSpec}. ${six}`);
 }
 
 // owner.tools through the agent connection's approvalPolicySet, an owner-device method: the owner's own page, or a
