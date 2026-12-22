@@ -1,7 +1,7 @@
-"""mcp-slicc: one step decision on the Spark, Qwen with native tool calls (2026-11-10). Stdlib only.
+"""mcp-slicc: one step decision on the Spark, Glimmer with native tool calls (2026-11-10). Stdlib only.
 
-"The Spark" is a local OpenAI-compatible model server (common.spark_url()), for example SGLang serving Qwen 3.8 on an
-NVIDIA DGX Spark. The routes are qwen-3.8-low, qwen-3.8-medium and qwen-3.8-xhigh (common.parse_model): its model at
+"The Spark" is a local OpenAI-compatible model server (common.spark_url()), for example SGLang serving Glimmer 1.5 on an
+NVIDIA DGX Spark. The routes are glimmer-1.5-low, -medium, -high and -xhigh (common.parse_model): its model at
 one reasoning_effort, free and local.
 
 The Spark's server reuses its KV cache for the longest prefix a request shares with an earlier one, so each step's
@@ -24,7 +24,7 @@ request is built to start with the previous step's request, byte for byte:
      spark.json), so a low cached_tokens can be told apart: prefix_kept true means mcp-slicc sent the same prefix
      and the Spark did not reuse it
 
-On the Spark the reuse is the server's (checked 2026-11-10). Qwen 3.8 is a hybrid model; SGLang runs it with
+On the Spark the reuse is the server's (checked 2026-11-10, on Qwen 3.8; not yet on Glimmer 1.5). Qwen 3.8 is a hybrid model; SGLang runs it with
 --mamba-radix-cache-strategy extra_buffer_lazy and --max-mamba-cache-size 24, and a prefix is reused only up to a point
 where its recurrent state was kept. On a prompt of about 1,200 tokens the same request sent twice, 2 s apart, reused
 576 tokens; on one of about 7,600 it reused 7,552. Short jobs therefore show low and varying cached_tokens at either
@@ -350,7 +350,7 @@ class SparkJob:
 # ----------------------------------------------------------------------------------------- the screen, on the Spark
 
 def screen(text: str, timeout: float) -> bool:
-    """CLAUDE_SLICC_SCREEN_MODEL=qwen: True when the text reads as addressed to an AI agent. Its own short request at
+    """CLAUDE_SLICC_SCREEN_MODEL=glimmer: True when the text reads as addressed to an AI agent. Its own short request at
     medium effort, so it never touches a job's prefix. A SparkError is the caller's 'unscreened'."""
     r = post("/chat/completions", {
         "model": C.spark_model(), "reasoning_effort": "medium",

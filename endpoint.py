@@ -3,7 +3,7 @@
 SLICC's `local-llm` provider points here (base URL http://127.0.0.1:8660/v1, apiKey = the token in ~/.claude-slicc/token).
 A SLICC call that belongs to the job is answered one of two ways, by the job's mode:
 
-  * auto: one model decision: `claude -p` (claude_turn.py), or Qwen on the Spark for the qwen routes (spark_turn.py,
+  * auto: one model decision: `claude -p` (claude_turn.py), or Glimmer on the Spark for the glimmer routes (spark_turn.py,
     2026-11-10). A step is classified by the change gate first (auto: returned to
     SLICC as its next tool call; ask: held until the operator answers `slicc_decide`, which Claude Code asks the person
     about; stop: refused, and the model is told). The final report is SLICC's last answer and report.json.
@@ -398,7 +398,7 @@ def _route(job: dict, requested: Any) -> tuple:
 def _turn(job: dict, msgs: list, offered: list, cancel: threading.Event, requested: Any = None,
           seven: bool = False) -> Optional[dict]:
     """An auto job: its model picks the step, on the route of common.turn_model (`requested` is the model SLICC's
-    call names, which is the one picked in SLICC): the claude CLI, or the Spark for the qwen-3.8 names.
+    call names, which is the one picked in SLICC): the claude CLI, or the Spark for the glimmer-1.5 names.
     Everything after the decision is the same for both: the gate, the approval setting, questions, the budget, the
     report. None when SLICC hung up while the call was held."""
     jid = job["id"]

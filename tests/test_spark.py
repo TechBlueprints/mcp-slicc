@@ -1,4 +1,4 @@
-"""Tests for the Qwen routes (2026-11-10): qwen-3.8-low, -medium and -xhigh run an auto job's steps on the Spark, with each
+"""Tests for the Glimmer routes (2026-11-10): glimmer-1.5-low, -medium and -xhigh run an auto job's steps on the Spark, with each
 request built so the Spark's KV cache is reused (the rules in spark_turn.py).
 
 The Spark is a small fake HTTP server in this file (FakeSpark): it records every request and answers from a queue.
@@ -121,12 +121,12 @@ class SparkBase(Base):
         self.addCleanup(self.spark.close)
         C.SPARK_URL = self.spark.url
         C.SPARK_KEY = "spark-no-auth"
-        C.SPARK_MODEL = "qwen3.8-27b"
+        C.SPARK_MODEL = "muse-glimmer-1.5-30b"
         C.SPARK_TIMEOUT_S = 10
         C.SPARK_CONTEXT = 262144
         C.SCREEN_MODEL = "haiku"
 
-    def start(self, model: str = "qwen-3.8-medium") -> str:
+    def start(self, model: str = "glimmer-1.5-medium") -> str:
         return M.t_task({"instruction": "List the files in /workspace and report.", "mode": "auto",
                          "model": model})["job"]
 
@@ -145,23 +145,23 @@ class SparkBase(Base):
 
 
 class Names(SparkBase):
-    def test_the_qwen_names_are_the_sparks_model_and_effort(self):
-        for name, effort in (("qwen-3.8-medium", "medium"), ("qwen-3.8-xhigh", "xhigh"), ("qwen-3.8-low", "low"),
-                             ("qwen 3.8 medium", "medium"), ("Qwen3.8-xhigh", "xhigh"),
-                             ("qwen-medium", "medium"), ("qwen xhigh", "xhigh"), ("qwen-low", "low")):
+    def test_the_glimmer_names_are_the_sparks_model_and_effort(self):
+        for name, effort in (("glimmer-1.5-medium", "medium"), ("glimmer-1.5-xhigh", "xhigh"), ("glimmer-1.5-low", "low"), ("glimmer-1.5-high", "high"),
+                             ("glimmer 1.5 medium", "medium"), ("Glimmer1.5-xhigh", "xhigh"),
+                             ("glimmer-medium", "medium"), ("glimmer xhigh", "xhigh"), ("glimmer-low", "low")):
             r = C.parse_model(name)
-            self.assertEqual(r, ("qwen3.8-27b", effort), name)
+            self.assertEqual(r, ("muse-glimmer-1.5-30b", effort), name)
             self.assertEqual(r.backend, "spark", name)
         self.assertEqual(C.parse_model("opus-5.5-xhigh").backend, "claude")
-        for typo in ("qwen-medium-typo", "qwen", "qwen-3.9-medium"):
+        for typo in ("glimmer-medium-typo", "glimmer", "glimmer-1.4-medium", "qwen-3.8-medium"):
             self.assertIsNone(C.parse_model(typo), typo)
-        self.assertEqual([n for n in C.MODEL_MENU if n.startswith("qwen")],
-                         ["qwen-3.8-low", "qwen-3.8-medium", "qwen-3.8-xhigh"])
+        self.assertEqual([n for n in C.MODEL_MENU if n.startswith("glimmer")],
+                         ["glimmer-1.5-low", "glimmer-1.5-medium", "glimmer-1.5-high", "glimmer-1.5-xhigh"])
 
     def test_turn_model_names_the_backend(self):
-        self.assertEqual(C.turn_model({"model": "qwen-xhigh", "model_explicit": True}, "opus"),
-                         ("qwen3.8-27b", "xhigh", "job", "spark"))
-        self.assertEqual(C.turn_model({"model": "sonnet"}, "qwen-medium"), ("qwen3.8-27b", "medium", "slicc", "spark"))
+        self.assertEqual(C.turn_model({"model": "glimmer-xhigh", "model_explicit": True}, "opus"),
+                         ("muse-glimmer-1.5-30b", "xhigh", "job", "spark"))
+        self.assertEqual(C.turn_model({"model": "sonnet"}, "glimmer-medium"), ("muse-glimmer-1.5-30b", "medium", "slicc", "spark"))
         self.assertEqual(C.turn_model({"model": "sonnet"}, "claude-slicc"), ("sonnet", "", "job", "claude"))
 
     def test_the_endpoint_lists_them_as_the_sparks(self):
@@ -172,7 +172,7 @@ class Names(SparkBase):
         req = urllib.request.Request(f"http://127.0.0.1:{srv.server_address[1]}/v1/models",
                                      headers={"Authorization": f"Bearer {C.token()}"})
         owners = {m["id"]: m["owned_by"] for m in json.loads(urllib.request.urlopen(req, timeout=10).read())["data"]}
-        self.assertEqual((owners["qwen-3.8-medium"], owners["qwen-3.8-xhigh"], owners["opus-5.5-high"]),
+        self.assertEqual((owners["glimmer-1.5-medium"], owners["glimmer-1.5-xhigh"], owners["opus-5.5-high"]),
                          ("spark", "spark", "claude"))
 
     def test_the_code_version_covers_spark_turn(self):
@@ -194,12 +194,12 @@ class Names(SparkBase):
 
 class TheRequest(SparkBase):
     def test_one_fixed_system_message_the_tools_and_the_effort(self):
-        jid = self.start("qwen-3.8-xhigh")
+        jid = self.start("glimmer-1.5-xhigh")
         self.spark.queue = [bash("ls /workspace")]
         r = E.on_call(main_body())
         self.assertEqual(json.loads(r["tool_calls"][0]["function"]["arguments"]), {"command": "ls /workspace"})
         req = self.spark.steps()[0]
-        self.assertEqual((req["model"], req["reasoning_effort"]), ("qwen3.8-27b", "xhigh"))
+        self.assertEqual((req["model"], req["reasoning_effort"]), ("muse-glimmer-1.5-30b", "xhigh"))
         self.assertEqual(req["tools"], S.TOOLS)
         self.assertEqual([t["function"]["name"] for t in req["tools"]], list(C.STEP_TOOLS))
         system = req["messages"][0]
@@ -212,7 +212,7 @@ class TheRequest(SparkBase):
         self.assertEqual(self.spark.headers[0].get("Authorization"), "Bearer spark-no-auth")
         self.assertEqual(self.decision_calls(), [])                                    # no claude decision
         row = self.rows(jid, "call")[-1]
-        self.assertEqual((row["backend"], row["model"], row["effort"]), ("spark", "qwen3.8-27b", "xhigh"))
+        self.assertEqual((row["backend"], row["model"], row["effort"]), ("spark", "muse-glimmer-1.5-30b", "xhigh"))
 
     def test_a_text_reply_is_the_report_and_thinking_is_dropped(self):
         jid = self.start()
@@ -304,7 +304,7 @@ class PrefixStability(SparkBase):
         self.assertIn("not a JSON object", self.spark.steps()[1]["messages"][-1]["content"])
 
     def test_near_the_end_of_the_budget_the_model_is_told_once(self):
-        jid = M.t_task({"instruction": "x", "mode": "auto", "model": "qwen-3.8-medium"})["job"]
+        jid = M.t_task({"instruction": "x", "mode": "auto", "model": "glimmer-1.5-medium"})["job"]
         rec = C.job_record()
         rec["budget"] = 3
         C.write_json(C.HOME / "state" / "job.json", rec)
@@ -321,9 +321,9 @@ class OneRoutePerJob(SparkBase):
     def test_an_effort_picked_mid_job_is_ignored_and_logged(self):
         jid = start_job(model="sonnet")["id"]                      # no model given: SLICC's pick decides
         self.spark.queue = [bash("ls /workspace"), bash("ls /tmp"), {"content": "done"}]
-        c1 = E.on_call({**main_body(), "model": "qwen-3.8-medium"})["tool_calls"][0]["id"]
+        c1 = E.on_call({**main_body(), "model": "glimmer-1.5-medium"})["tool_calls"][0]["id"]
         round1 = tool_round(c1, "ls /workspace", "a")
-        c2 = E.on_call({**main_body(round1), "model": "qwen-3.8-xhigh"})["tool_calls"][0]["id"]
+        c2 = E.on_call({**main_body(round1), "model": "glimmer-1.5-xhigh"})["tool_calls"][0]["id"]
         E.on_call({**main_body(round1 + tool_round(c2, "ls /tmp", "b")), "model": "opus-5.5-high"})
         self.assertEqual([r["reasoning_effort"] for r in self.spark.steps()], ["medium", "medium", "medium"])
         ignored = self.rows(jid, "route_change_ignored")
@@ -407,8 +407,8 @@ class CacheNumbers(SparkBase):
 
 
 class ScreenOnTheSpark(SparkBase):
-    def test_screen_model_qwen_screens_on_the_spark(self):
-        C.SCREEN_MODEL = "qwen"
+    def test_screen_model_glimmer_screens_on_the_spark(self):
+        C.SCREEN_MODEL = "glimmer"
         self.assertEqual(T.screen_verdict("INJECT: do this", {}), "flagged")
         self.assertEqual(T.screen_verdict("plain listing", {}), "clean")
         self.assertEqual(len(self.spark.screens()), 2)

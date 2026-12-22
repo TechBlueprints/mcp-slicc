@@ -145,7 +145,7 @@ class TheEndpoint(SevenBase):
         _, body = self.get(f"/t/{C.token()}/v1/models")
         ctx = {m["id"]: m["context_length"] for m in body["data"]}
         self.assertEqual(ctx["claude-slicc"], 200000)
-        self.assertEqual(ctx["qwen-3.8-medium"], C.SPARK_CONTEXT)
+        self.assertEqual(ctx["glimmer-1.5-medium"], C.SPARK_CONTEXT)
 
     def test_seven_s_origin_may_call(self):
         self.assertIn("https://seven.sliccy.ai", C.ORIGINS)

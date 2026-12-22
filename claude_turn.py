@@ -112,7 +112,7 @@ SCREEN_TIMEOUT = 45   # seconds for one screen call; past it the result is label
 def screen_verdict(text: str, cache: dict, on_model_call: Optional[Callable[[str], None]] = None) -> str:
     """What the screen makes of one result: 'clean', 'flagged' (it reads as text addressed to an AI), 'unscreened'
     (the screen could not run: an expired login, a timeout, the Spark down) or 'off'. Haiku through the claude CLI,
-    or Qwen on the Spark with CLAUDE_SLICC_SCREEN_MODEL=qwen. A label, never a block: the prompt already says
+    or Glimmer on the Spark with CLAUDE_SLICC_SCREEN_MODEL=glimmer. A label, never a block: the prompt already says
     results are data. Verdicts are cached by content; a failed screen is not, so the next look can succeed.
     on_model_call(verdict) is called each time a model call was made (a cache miss)."""
     if not C.SCREEN:
@@ -123,7 +123,7 @@ def screen_verdict(text: str, cache: dict, on_model_call: Optional[Callable[[str
     if key in cache:
         return cache[key]
     try:
-        if C.SCREEN_MODEL == "qwen":   # on the Spark, its own short request (spark_turn.screen)
+        if C.SCREEN_MODEL == "glimmer":   # on the Spark, its own short request (spark_turn.screen)
             import spark_turn
             flagged = spark_turn.screen(text, SCREEN_TIMEOUT)
         else:
@@ -318,7 +318,7 @@ def decide_step_agent(messages: list, job: dict, offered: list, notes: list, ste
 
 
 def approve_step(job: dict, tool: str, args: dict, verdict: dict) -> tuple:
-    """A gated step that Qwen chose, put to Claude Code's classifier: one short headless session makes that exact
+    """A gated step that Glimmer chose, put to Claude Code's classifier: one short headless session makes that exact
     call. (True, meta) when it was permitted and recorded as given; (False, meta) when it was blocked, or when the
     session made some other call (that is not the step, so it does not run)."""
     prompt = (f"The person asked for this SLICC job: {job.get('instruction', '').strip()}\n\n"

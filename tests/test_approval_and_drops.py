@@ -367,7 +367,7 @@ class Settings(Base):
         self.assertEqual(C.gate_path(), str(HERE.parent / "slicc_gate.py"))
         self.assertEqual(C.brief_path(), str(HERE.parent / "job-brief.md"))
         self.assertEqual((C.spark_url(), C.spark_key(), C.spark_model()),
-                         ("http://localhost:8000/v1", "spark-no-auth", "qwen3.8-27b"))
+                         ("http://localhost:8000/v1", "spark-no-auth", "muse-glimmer-1.5-30b"))
         self.assertIn("working one job for an operator", C.read_brief({"id": "job-x"}))
 
     def test_config_json_sets_them_for_every_process_and_the_environment_wins(self):
@@ -379,7 +379,7 @@ class Settings(Base):
         self.assertEqual(C.gate_path(), str(self.tmp / "gate.py"))
         self.assertTrue(C.read_brief({"id": "job-x"}).startswith("# A brief of my own"))
         self.assertEqual((C.spark_url(), C.spark_model()), ("http://model-server.example:8000/v1", "some-model"))
-        self.assertEqual(C.parse_model("qwen-3.8-medium"), ("some-model", "medium"))
+        self.assertEqual(C.parse_model("glimmer-1.5-medium"), ("some-model", "medium"))
         C.SPARK_URL = "http://other.example/v1"
         self.assertEqual(C.spark_url(), "http://other.example/v1")
         ctx, _ = T._agent_files({"id": "job-abcdef12"})          # the headless step session gets the same gate

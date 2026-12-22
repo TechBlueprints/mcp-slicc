@@ -52,7 +52,7 @@ STEP_WAIT_S = int(os.environ.get("CLAUDE_SLICC_STEP_WAIT", "30"))         # a ma
 MANUAL_IDLE_S = int(os.environ.get("CLAUDE_SLICC_MANUAL_IDLE", "3600"))   # a manual job with no operator step ends
 APPROVAL = os.environ.get("CLAUDE_SLICC_APPROVAL", "")   # "" = config.json's "approval", and "classifier" without one
 APPROVAL_MODES = ("classifier", "operator", "person", "external")
-# The Spark: Qwen on a local OpenAI-compatible model server, for the qwen-3.8-* routes (spark_turn.py, 2026-11-10).
+# The Spark: Glimmer on a local OpenAI-compatible model server, for the glimmer-1.5-* routes (spark_turn.py, 2026-11-10).
 # "" = config.json's "spark_url", "spark_key", "spark_model", and the defaults in spark_url() and the rest without one.
 SPARK_URL = os.environ.get("CLAUDE_SLICC_SPARK_URL", "")
 SPARK_KEY = os.environ.get("CLAUDE_SLICC_SPARK_KEY", "")
@@ -65,9 +65,9 @@ CHAT_JOBS = os.environ.get("CLAUDE_SLICC_CHAT_JOBS", "1") != "0"
 # With approvals set to classifier, a Claude model's step is a real tool call in a headless Claude Code session, judged
 # by its classifier (claude_turn.decide_step_agent). 0: the step is a JSON reply and a gated step waits for slicc_decide.
 AGENT_STEPS = os.environ.get("CLAUDE_SLICC_AGENT_STEPS", "1") != "0"
-# The model of the short session that puts a Qwen job's gated step to the classifier (claude_turn.approve_step).
+# The model of the short session that puts a Glimmer job's gated step to the classifier (claude_turn.approve_step).
 APPROVE_MODEL = os.environ.get("CLAUDE_SLICC_APPROVE_MODEL", "sonnet")
-# haiku (default): results are screened through the claude CLI. qwen: on the Spark at medium effort, for free.
+# haiku (default): results are screened through the claude CLI. glimmer: on the Spark at medium effort, for free.
 SCREEN_MODEL = os.environ.get("CLAUDE_SLICC_SCREEN_MODEL", "haiku")
 # One backend per install (2026-11-14, README "Backends"), three seams. "" = config.json's key, then the default.
 #   brain:    local (the claude CLI and the Spark) or forward (every SLICC call goes to one upstream agent endpoint)
@@ -122,7 +122,7 @@ def spark_key() -> str:
 
 
 def spark_model() -> str:
-    return _setting(SPARK_MODEL, "spark_model", "qwen3.8-27b")
+    return _setting(SPARK_MODEL, "spark_model", "muse-glimmer-1.5-30b")
 
 
 def slicc_version() -> str:
@@ -302,13 +302,14 @@ LOST_TEXT = ("SLICC's call was dropped before it took this step, so the step did
 # The models SLICC's model picker can name (2026-11-10). A Claude name is family, then an optional version, then an
 # optional effort: "opus-5.5-xhigh", "fable 5.2 high", "sonnet". MODEL_MENU is what /v1/models lists; any name of that
 # form works. "claude-slicc" names no model: the job's own model is used.
-# The Qwen names are the Spark's model (qwen3.8-27b by default) at one reasoning_effort, in the same
-# family-version-effort form: qwen-3.8-low, qwen-3.8-medium, qwen-3.8-xhigh. Qwen 3.8's chat template takes only low,
-# medium and xhigh. Without a version, as with "sonnet": qwen-medium, qwen xhigh.
+# The Glimmer names are the Spark's model (muse-glimmer-1.5-30b by default) at one reasoning_effort, in the same
+# family-version-effort form: glimmer-1.5-low, -medium, -high and -xhigh. Glimmer 1.5 always thinks, and those are its
+# four efforts. Without a version, as with "sonnet": glimmer-medium, glimmer xhigh.
 MODEL_MENU = ("fable-5.2-high", "fable-5.2-xhigh", "opus-5.5-medium", "opus-5.5-high", "opus-5.5-xhigh",
-              "sonnet-5.5-medium", "sonnet-5.5-high", "haiku-5.5", "qwen-3.8-low", "qwen-3.8-medium", "qwen-3.8-xhigh")
+              "sonnet-5.5-medium", "sonnet-5.5-high", "haiku-5.5",
+              "glimmer-1.5-low", "glimmer-1.5-medium", "glimmer-1.5-high", "glimmer-1.5-xhigh")
 _MODEL_NAME = re.compile(r"^(?:claude-)?(fable|opus|sonnet|haiku)(?:-(\d+)(?:[.-](\d+))?)?(?:-(low|medium|high|xhigh|max))?$")
-_QWEN_NAME = re.compile(r"^qwen(?:-?3(?:[.-]8)?)?-(low|medium|xhigh)$")
+_SPARK_NAME = re.compile(r"^(?:muse-)?glimmer(?:-?1[.-]5)?-(low|medium|high|xhigh)$")
 
 
 class Route(tuple):
@@ -324,9 +325,9 @@ class Route(tuple):
 
 def parse_model(name: Any) -> Optional[Route]:
     """(model, effort) for a model name, with .backend, or None when it names no model. A Claude name without a
-    version uses the CLI's alias, which is that family's latest model. A Qwen name is the Spark's model."""
+    version uses the CLI's alias, which is that family's latest model. A Glimmer name is the Spark's model."""
     key = re.sub(r"[\s_:/]+", "-", str(name or "").strip().lower())
-    q = _QWEN_NAME.match(key)
+    q = _SPARK_NAME.match(key)
     if q:
         return Route(spark_model(), q.group(1), "spark")
     m = _MODEL_NAME.match(key)
@@ -342,7 +343,7 @@ CLAUDE_CONTEXT = int(os.environ.get("CLAUDE_SLICC_CONTEXT", "200000"))
 
 def context_length(name: Any) -> int:
     """The context window /v1/models reports for a name (2026-11-18): SLICC seven's `local` provider reads it, and
-    assumes 32,768 tokens without it, compacting long before a job needs to. A Qwen name is the Spark's window, the
+    assumes 32,768 tokens without it, compacting long before a job needs to. A Glimmer name is the Spark's window, the
     rest the Claude CLI's (CLAUDE_SLICC_CONTEXT)."""
     r = parse_model(name)
     return SPARK_CONTEXT if r is not None and r.backend == "spark" else CLAUDE_CONTEXT

@@ -281,7 +281,7 @@ class ModelPickedInSlicc(AttachBase):
 
     def test_an_unknown_name_picked_in_slicc_ends_the_job_and_runs_nothing(self):
         jid, line = self.attach("auto")
-        r = E.on_call({**chat(line), "model": "qwen-medium-typo"})
+        r = E.on_call({**chat(line), "model": "glimmer-medium-typo"})
         self.assertIn("does not know", r["content"])
         self.assertEqual(self.fake_calls(), [])                       # no model was called
         self.assertEqual(C.job_record()["status"], "failed")

@@ -7,7 +7,7 @@ layers:
 - **The operator**: the `slicc` MCP server. A Claude Code session starts a job, follows it, answers its questions or
   takes the steps itself, and reads the report.
 - **The model**: an OpenAI-compatible endpoint on `127.0.0.1:8660` that SLICC's own model provider points at. Each
-  step SLICC asks for is chosen by `claude -p` (or by Qwen on a local model server), checked by a change gate, and
+  step SLICC asks for is chosen by `claude -p` (or by Glimmer on a local model server), checked by a change gate, and
   only then handed to SLICC.
 
 No sandbox: SLICC runs as you, on your Mac. SLICC's shell, file tools and `node` work in its own virtual filesystem
@@ -36,7 +36,7 @@ Python 3.9 or newer, standard library only, and Node.js for SLICC itself. macOS:
 | `forward.py` | backend `forward`'s transport: one call to the upstream agent, over a Unix socket or http(s), held until it answers and cut when SLICC hangs up |
 | `claude_turn.py` | one `claude -p` per decision: no tools, no MCP servers, your login. The transcript renderer and the screen. In classifier mode, the headless step session (below) |
 | `step_mcp.py` / `step_hook.py` | the headless step session's only MCP server (`slicc-step`: SLICC's four step tools, which record the step for the endpoint) and its PreToolUse hook (the change gate) |
-| `spark_turn.py` | one Qwen call on the Spark per decision, for the `qwen-3.8-*` names: native tool calls, and requests built to keep the Spark's KV cache (below) |
+| `spark_turn.py` | one Glimmer call on the Spark per decision, for the `glimmer-1.5-*` names: native tool calls, and requests built to keep the Spark's KV cache (below) |
 | `job-brief.md` / `chat-brief.md` | what a job's model is told: a job handed over by the operator, or a chat typed in SLICC |
 | `start_slicc.sh` / `stop_slicc.sh` | start SLICC for one job (own Chrome profile, wiped; `--prompt`; local UI) and stop it and its Chrome. They touch only what mcp-slicc started. `servers` starts or stops just the endpoint and the UI |
 | `ui_server.py` | SLICC six: serves its bundled UI on `127.0.0.1:5711`, seeded to use the endpoint, telemetry off |
@@ -44,7 +44,7 @@ Python 3.9 or newer, standard library only, and Node.js for SLICC itself. macOS:
 | `seven.mjs` | SLICC seven: sets the `local` account, the model and the approval policy on seven's page over CDP; for an attached job, follows your seven, sets its policy and lists and answers its approvals; seals a job's credential into seven's vault with its policy (`secret`, "Logins on seven"; its policy files in `seven_secret.mjs`) (Node 22+) |
 | `owner_watch.py` | SLICC seven: answers seven's owner-tier approvals with the change gate, through `slicc approvals` and `slicc decide`, or through mcp-slicc's follower in an attached job |
 | `attach_seven.sh` | SLICC seven, an attached job: runs mcp-slicc's follower for the length of the job, sets your seven's owner tier and puts it back |
-| `tests/` | 195 tests with a stand-in `claude` (`fake_claude.py`), a fake Spark (`test_qwen.py`), a fake upstream agent (`fake_upstream.py`), a stand-in `systemctl` and temporary folders: no login, no spend, no SLICC, no Spark |
+| `tests/` | 195 tests with a stand-in `claude` (`fake_claude.py`), a fake Spark (`test_spark.py`), a fake upstream agent (`fake_upstream.py`), a stand-in `systemctl` and temporary folders: no login, no spend, no SLICC, no Spark |
 
 Run the tests from the repo: `python3 -m unittest discover -s tests -t tests` (Python 3.9 and 3.12 checked).
 
@@ -320,10 +320,10 @@ real tool call in a headless `claude -p --permission-mode auto` session whose on
 built-in tools, no other MCP servers). Its PreToolUse hook runs the change gate: a step the gate passes is allowed, a
 step it never allows is denied with the gate's reason, and a gated step gets no answer, so Claude Code's classifier
 decides it with the step in front of it. A permitted call is recorded and handed to SLICC; a blocked one is shown to
-the model, which takes another step or reports. A Qwen job's gated step gets one short headless session
+the model, which takes another step or reports. A Glimmer job's gated step gets one short headless session
 (`CLAUDE_SLICC_APPROVE_MODEL`, sonnet) that makes that exact call, so the classifier judges it; blocked is stored and
 replayed like a refusal. `calls.jsonl` has `approved_by` (`gate` or `classifier`) on each step, `step_blocked` rows,
-and `approval` rows for Qwen. In `person`, `operator` and `external` mode an auto job's gated step still waits for
+and `approval` rows for Glimmer. In `person`, `operator` and `external` mode an auto job's gated step still waits for
 `slicc_decide`: in `operator` mode the headless path would let the job's own model approve its steps with nothing
 checking. `CLAUDE_SLICC_AGENT_STEPS=0` brings the question back in classifier mode too.
 
@@ -376,7 +376,7 @@ chat in SLICC after a change like this.
 
 ## Models: what SLICC's picker chooses
 
-An auto job's steps run on your local `claude` CLI, logged in as you, or on Qwen on the Spark (below). Which model
+An auto job's steps run on your local `claude` CLI, logged in as you, or on Glimmer on the Spark (below). Which model
 and effort is decided in this order:
 
 1. the `model` given to `slicc_task`, when one is given
@@ -390,22 +390,22 @@ model field:
 
 ```text
 fable-5.2-high, fable-5.2-xhigh, opus-5.5-medium, opus-5.5-high, opus-5.5-xhigh, sonnet-5.5-medium, sonnet-5.5-high, haiku-5.5,
-qwen-3.8-low, qwen-3.8-medium, qwen-3.8-xhigh
+glimmer-1.5-low, glimmer-1.5-medium, glimmer-1.5-high, glimmer-1.5-xhigh
 ```
 
 `claude-slicc` names no model: the job's own is used (the launcher's SLICC sends it). Any other name the endpoint does
 not know ends the job with a failure report and runs nothing, so a typo never runs on another model without saying so.
-A manual job runs no model, so the picker changes nothing there. The screen is Haiku, or Qwen on the Spark with
-`CLAUDE_SLICC_SCREEN_MODEL=qwen`. `calls.jsonl` records the model, the effort, the backend and where the choice came
+A manual job runs no model, so the picker changes nothing there. The screen is Haiku, or Glimmer on the Spark with
+`CLAUDE_SLICC_SCREEN_MODEL=glimmer`. `calls.jsonl` records the model, the effort, the backend and where the choice came
 from for every step.
 
-### Qwen on the Spark: `qwen-3.8-low`, `qwen-3.8-medium`, `qwen-3.8-xhigh`
+### Glimmer on the Spark: `glimmer-1.5-low`, `glimmer-1.5-medium`, `glimmer-1.5-high`, `glimmer-1.5-xhigh`
 
 Built 2026-11-10. "The Spark" is a local OpenAI-compatible model server: `spark_url` in `config.json` (default
-`http://localhost:8000/v1`) serving `spark_model` (default `qwen3.8-27b`), for example SGLang on an NVIDIA DGX Spark.
-The names are the same family-version-effort form as the Claude ones, each one `reasoning_effort`: `qwen-3.8-low`,
-`qwen-3.8-medium`, `qwen-3.8-xhigh`. Qwen 3.8 takes only those three efforts. Without a version, as with `sonnet`:
-`qwen-medium`, `qwen xhigh`. Free and local; `cost_usd` is empty.
+`http://localhost:8000/v1`) serving `spark_model` (default `muse-glimmer-1.5-30b`), for example SGLang on an NVIDIA DGX Spark.
+The names are the same family-version-effort form as the Claude ones, each one `reasoning_effort`: `glimmer-1.5-low`,
+`glimmer-1.5-medium`, `glimmer-1.5-xhigh`. Glimmer 1.5 always thinks; these are its four efforts. Without a version, as with `sonnet`:
+`glimmer-medium`, `glimmer xhigh`. Free and local; `cost_usd` is empty.
 
 The step is a native tool call (`spark_turn.py`). Each request is built so it starts with the previous one, byte for
 byte, which is what lets the server reuse its KV cache:
@@ -415,7 +415,7 @@ byte, which is what lets the server reuse its KV cache:
 - the same four tools, in the same order, every call
 - one model and one effort per job. A different pick in SLICC mid-job is logged (`route_change_ignored`) and ignored,
   because the effort changes the prompt and throws the cache away. A job that started on a Claude model can still
-  move to a Qwen route; from then on it stays there
+  move to a Glimmer route; from then on it stays there
 - SLICC's conversation, in order. A refused or denied step never reaches SLICC, so the endpoint keeps it (the tool
   call and its answer, and every note) in `spark_inserts.jsonl` and puts it back in the same place on every call
 - each result clipped to 6,000 characters and labelled with the screen's first verdict for it, kept in `screens.json`,
@@ -477,7 +477,7 @@ seams:
 
 | Seam | Default: the Mac install above | The other choice |
 |---|---|---|
-| **Brain** (`backend`): who picks SLICC's steps | `local`: `claude -p`, or Qwen on the Spark, with the gate and the approvals above | `forward`: every SLICC call goes to one upstream agent endpoint, which picks and gates the steps |
+| **Brain** (`backend`): who picks SLICC's steps | `local`: `claude -p`, or Glimmer on the Spark, with the gate and the approvals above | `forward`: every SLICC call goes to one upstream agent endpoint, which picks and gates the steps |
 | **Operator**: who starts and follows jobs | the `slicc` MCP tools in Claude Code, with the hook | the operator CLI `slicc_op.py`, usually with approvals set to `external` |
 | **Host** (`host`): how SLICC starts and stops | `macos`: `start_slicc.sh` and `stop_slicc.sh` | `systemd`: named units |
 
@@ -680,7 +680,7 @@ headless step session. Use it for anything they must agree on. An environment va
 | `launch` | `launcher` | where a job's SLICC is when `slicc_task` does not say: `launcher` or `attach` |
 | `gate` | `slicc_gate.py` in this repo | the change gate (above) |
 | `brief` | `job-brief.md` in this repo | what the model of a job handed over by the operator is told |
-| `spark_url` / `spark_key` / `spark_model` | `http://localhost:8000/v1` / `spark-no-auth` / `qwen3.8-27b` | the Spark, for the Qwen routes |
+| `spark_url` / `spark_key` / `spark_model` | `http://localhost:8000/v1` / `spark-no-auth` / `muse-glimmer-1.5-30b` | the Spark, for the Glimmer routes |
 | `backend` | `local` | the brain: `local` or `forward` ([Backends](#backends-one-per-install)). Any other value runs nothing |
 | `forward_url` | none | `forward`: the upstream, `unix:/path/to.sock` or an http(s) base URL ending in `/v1` |
 | `forward_token_file` | none | `forward`: a file holding the token sent upstream |
@@ -714,9 +714,9 @@ headless step session. Use it for anything they must agree on. An environment va
 | `CLAUDE_SLICC_SCREEN` | `1` | label results that read as text addressed to an AI (one Haiku call per new result) |
 | `CLAUDE_SLICC_CHAT_JOBS` | `1` | a message in a SLICC with no job starts a chat job; `0`: the hint |
 | `CLAUDE_SLICC_AGENT_STEPS` | `1` | in classifier mode, a step is a tool call in a headless session judged by the classifier; `0`: the question path |
-| `CLAUDE_SLICC_APPROVE_MODEL` | `sonnet` | the short session that puts a Qwen job's gated step to the classifier |
-| `CLAUDE_SLICC_SCREEN_MODEL` | `haiku` | `qwen` screens on the Spark at medium effort, free, in its own short request |
-| `CLAUDE_SLICC_SPARK_URL` / `_KEY` / `_MODEL` | `config.json`, then as above | the Spark, for the Qwen routes |
+| `CLAUDE_SLICC_APPROVE_MODEL` | `sonnet` | the short session that puts a Glimmer job's gated step to the classifier |
+| `CLAUDE_SLICC_SCREEN_MODEL` | `haiku` | `glimmer` screens on the Spark at medium effort, free, in its own short request |
+| `CLAUDE_SLICC_SPARK_URL` / `_KEY` / `_MODEL` | `config.json`, then as above | the Spark, for the Glimmer routes |
 | `CLAUDE_SLICC_SPARK_TIMEOUT` / `_CONTEXT` | `900` / `262144` | seconds for one Spark call; the Spark's context window in tokens |
 | `CLAUDE_SLICC_SCHEMA` | `1` | `--json-schema` for an auto job's step. `0` reads the step from the reply text |
 | `CLAUDE_SLICC_ORIGINS` | `http://localhost:5711,https://www.sliccy.ai,https://seven.sliccy.ai` | the page origins that may call the endpoint |
@@ -726,7 +726,7 @@ headless step session. Use it for anything they must agree on. An environment va
 | `CLAUDE_SLICC_SEVEN_LINK_WAIT` / `_SEVEN_SEED_WAIT` | `180` / `300` | seconds for seven to link, and to install its agent and take the seeding |
 | `CLAUDE_SLICC_SEVEN_FOLLOW` | `$CLAUDE_SLICC_HOME/seven-follow` | an attached job's follow link to your seven (mode 0600) |
 | `CLAUDE_SLICC_SEVEN_FOLLOWER_PROFILE` / `_SEVEN_FOLLOWER_HEADLESS` / `_SEVEN_FOLLOW_WAIT` | `mcp-slicc-follow` / `1` / `180` | the follower's kept profile, whether its Chrome is headless, and seconds for it to follow with View |
-| `CLAUDE_SLICC_CONTEXT` | `200000` | the context window `/v1/models` reports for the Claude names (the Qwen names report the Spark's) |
+| `CLAUDE_SLICC_CONTEXT` | `200000` | the context window `/v1/models` reports for the Claude names (the Glimmer names report the Spark's) |
 | `CLAUDE_SLICC_PORT` / `_UI_PORT` | `8660` / `5711` | the endpoint and the local UI |
 | `CLAUDE_SLICC_START_CMD` / `_STOP_CMD` | `start_slicc.sh {job} {prompt}` / `stop_slicc.sh` | start and stop SLICC for a job; `""` disables |
 | `CLAUDE_SLICC_NODE` / `_NODE_CLI` / `_UI_ROOT` | `node` / the install under `CLAUDE_SLICC_HOME` | SLICC's node, its CLI and its bundled UI |
@@ -788,7 +788,7 @@ attached seven job also `attach_tier`. In a job's folder:
 | `seven.events`, `seven.err`, `seven.seed.json`, `owner_watch.log` | SLICC seven: `slicc`'s lifecycle events, its errors, the seeding's answer, the watcher's errors |
 | `handed.jsonl` | SLICC seven: each step the endpoint handed seven (tool and arguments), so the owner tier's item for it is answered without a second check |
 | `attach.log`, `follower.events` | an attached seven job: what attach_seven.sh did (tier on or off and why, the policy put back, the follower closed) and `slicc launch`'s events for the follower |
-| `spark.json`, `spark_inserts.jsonl`, `screens.json` | a Qwen job: its fixed route and system message, the endpoint's own messages with their places, the screen's verdict per result |
+| `spark.json`, `spark_inserts.jsonl`, `screens.json` | a Glimmer job: its fixed route and system message, the endpoint's own messages with their places, the screen's verdict per result |
 
 ## Not verified
 
@@ -801,7 +801,7 @@ attached seven job also `attach_tier`. In a job's folder:
 - **Long jobs.** The transcript goes to `claude -p` as an argument, capped at 120k characters.
 - **Cost.** `calls.jsonl` records `cost_usd` per decision. On a subscription login it is an estimate, not a bill.
 - **The Spark's cache on short prompts** is partial and varies (above). Not fixable from the request.
-- **The Qwen routes beyond a two-call `ls` job,** and `CLAUDE_SLICC_SCREEN_MODEL=qwen`: tested with a fake Spark only.
+- **The Glimmer routes beyond a two-call `ls` job,** and `CLAUDE_SLICC_SCREEN_MODEL=glimmer`: tested with a fake Spark only.
 - **The bundled gate live.** The live checks above ran with an earlier change gate whose SLICC rules `slicc_gate.py`
   copies; the two gave the same verdict on 72 sample steps (2026-11-14).
 - **Backend `forward` against a real upstream, and host `systemd` on a real system.** Both were tested with stand-ins

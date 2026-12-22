@@ -48,8 +48,8 @@ TOOLS = [
      "inputSchema": {"type": "object", "properties": {
          "instruction": {"type": "string", "description": "what to find or do, where, and what to report"},
          "model": {"type": "string", "description": "the model for an auto job's steps: a Claude model with an "
-                   "optional effort (sonnet, opus-5.5-xhigh, fable-5.2-high), or qwen-3.8-low, qwen-3.8-medium or "
-                   "qwen-3.8-xhigh (Qwen on "
+                   "optional effort (sonnet, opus-5.5-xhigh, fable-5.2-high), or glimmer-1.5-low, -medium, -high or "
+                   "glimmer-1.5-xhigh (Glimmer on "
                    "the Spark, free and local; the job keeps that model and effort to the end, for its KV cache). "
                    "Leave it out to use the model picked in SLICC, or sonnet when SLICC names none. A manual job runs "
                    "no model."},

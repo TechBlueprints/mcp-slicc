@@ -4,7 +4,7 @@ own classifier judges each gated step.
 
 The claude CLI is tests/fake_claude.py. With --permission-mode it plays the headless session: it runs the real hook
 (step_hook.py) and the real step server (step_mcp.py), and a stand-in classifier blocks a gated step whose input
-contains $FAKE_CLASSIFIER_BLOCK. The Spark is test_qwen's FakeSpark. Nothing here starts SLICC or calls a real model.
+contains $FAKE_CLASSIFIER_BLOCK. The Spark is test_spark's FakeSpark. Nothing here starts SLICC or calls a real model.
 """
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ import sys
 
 from test_approval_and_drops import CURL, ManualBase
 from test_claude_slicc import HERE, TOOLS_BODY, main_body, start_job, tool_round
-from test_qwen import SparkBase, bash
+from test_spark import SparkBase, bash
 
 import claude_turn as T
 import common as C
@@ -197,12 +197,12 @@ class HeadlessStep(ChatBase):
         self.assertNotIn("path", self.rows("job-abcdef12", "call")[-1])
 
 
-class QwenGatedStep(SparkBase):
+class GlimmerGatedStep(SparkBase):
     def setUp(self):
         super().setUp()
         C.APPROVAL = "classifier"
 
-    def test_a_qwen_steps_gated_call_is_put_to_the_classifier_and_runs(self):
+    def test_a_glimmer_steps_gated_call_is_put_to_the_classifier_and_runs(self):
         jid = self.start()
         self.spark.queue = [bash(OPEN)]
         r = E.on_call(main_body())
@@ -214,7 +214,7 @@ class QwenGatedStep(SparkBase):
         row = self.rows(jid, "approval")[-1]
         self.assertEqual((row["by"], row["answer"]), ("classifier", "allow"))
 
-    def test_a_blocked_qwen_step_is_stored_and_replayed_like_a_refusal(self):
+    def test_a_blocked_glimmer_step_is_stored_and_replayed_like_a_refusal(self):
         os.environ["FAKE_CLASSIFIER_BLOCK"] = "example.com"
         jid = self.start()
         self.spark.queue = [bash(OPEN), {"content": "I could not open the page."}]
